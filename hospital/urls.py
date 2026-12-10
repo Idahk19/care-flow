@@ -8,6 +8,7 @@ from .views import (
     DepartmentViewSet,
     DoctorViewSet,
     ServiceViewSet,
+    AnnouncementViewSet,
 )
 
 
@@ -87,4 +88,26 @@ path(
     AdminPatientDeleteView.as_view(),
     name='admin-patient-delete'
 ),
+
+# Department announcements
+path(
+    'announcements/',
+    AnnouncementViewSet.as_view({
+        'get': 'list',
+        'post': 'create',
+    }),
+    name='announcement-list',
+),
+
+path(
+    'announcements/<int:pk>/',
+    AnnouncementViewSet.as_view({
+        'get': 'retrieve',
+        'put': 'update',
+        'patch': 'partial_update',
+        'delete': 'destroy',
+    }),
+    name='announcement-detail',
+),
+
 ]
