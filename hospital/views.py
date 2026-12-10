@@ -5,8 +5,11 @@ from rest_framework import generics
 from rest_framework.views import APIView, Response
 from accounts.models import User
 from appointments.models import Appointment
+from rest_framework.permissions import BasePermission, IsAuthenticated
+from .models import Announcement
 from .models import Department, Doctor, Service
 from .serializers import (
+    AnnouncementSerializer,
     AdminPatientSerializer,
     DepartmentSerializer,
     DoctorCreateSerializer,
@@ -94,3 +97,60 @@ class AdminPatientDeleteView(generics.DestroyAPIView):
         return User.objects.filter(
             role='PATIENT'
         )
+
+
+class AnnouncementPermission(BasePermission):
+    """
+    Admins can manage announcements.
+    Staff can only read announcements.
+    Patients cannot access announcements.
+    """
+
+    def has_permission(self, request, view):
+        if not request.user or not request.user.is_authenticated:
+            return False
+
+        if request.user.role == 'ADMIN':
+            return True
+
+        if request.user.role == 'STAFF':
+            return request.method in permissions.SAFE_METHODS
+
+        return False
+
+
+class AnnouncementViewSet(viewsets.ModelViewSet):
+    serializer_class = AnnouncementSerializer
+    permission_classes = [AnnouncementPermission]
+
+    def get_queryset(self):
+        user = self.request.user
+
+        # Admins can see every announcement.
+        if user.role == 'ADMIN':
+            return Announcement.objects.select_related(
+                'department',
+                'created_by'
+            ).all()
+
+        # Find the department belonging to this staff member.
+        doctor = Doctor.objects.filter(user=user).first()
+
+        # Everyone in staff can see general announcements.
+        queryset = Announcement.objects.filter(
+            department__isnull=True
+        )
+
+        # Doctors can also see announcements for their department.
+        if doctor:
+            queryset = queryset | Announcement.objects.filter(
+                department=doctor.department
+            )
+
+        return queryset.select_related(
+            'department',
+            'created_by'
+        ).distinct()
+
+    def perform_create(self, serializer):
+        serializer.save(created_by=self.request.user)
