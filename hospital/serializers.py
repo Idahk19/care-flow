@@ -1,7 +1,7 @@
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
 
-from .models import Department, Doctor, Service
+from .models import Announcement, Department, Doctor, Service
 
 
 User = get_user_model()
@@ -173,3 +173,42 @@ class AdminPatientSerializer(serializers.ModelSerializer):
             'phone_number',
             'role',
         ]
+
+class AnnouncementSerializer(serializers.ModelSerializer):
+    department_name = serializers.CharField(
+        source='department.name',
+        read_only=True
+    )
+
+    created_by_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Announcement
+        fields = (
+            'id',
+            'title',
+            'message',
+            'department',
+            'department_name',
+            'created_by',
+            'created_by_name',
+            'created_at',
+            'updated_at',
+        )
+
+        read_only_fields = (
+            'id',
+            'created_by',
+            'created_by_name',
+            'created_at',
+            'updated_at',
+        )
+
+    def get_created_by_name(self, obj):
+        if obj.created_by:
+            return (
+                obj.created_by.get_full_name()
+                or obj.created_by.username
+            )
+
+        return 'Administrator'
